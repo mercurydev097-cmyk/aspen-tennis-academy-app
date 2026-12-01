@@ -44,7 +44,7 @@ export function Home() {
   });
 
   return (
-    <div className="px-6 pb-8 pt-7">
+    <div className="px-6 pb-8 pt-12">
       <div className="mb-7 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 text-white">

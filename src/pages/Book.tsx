@@ -125,7 +125,7 @@ export function Book() {
   };
 
   return (
-    <div className="px-6 pb-8 pt-10">
+    <div className="px-6 pb-8 pt-14">
       <h1 className="text-[26px] font-extrabold text-navy-900">Book a Session</h1>
       <p className="mt-1 text-[13px] text-ink-500">Find your next way to play.</p>
 
