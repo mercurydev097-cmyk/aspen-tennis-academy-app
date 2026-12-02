@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 
-const COLORS = ["#c9e23a", "#2f6f55", "#e0b44c", "#14283d", "#ffffff"];
+const COLORS = ["#7bbb0e", "#00b4d8", "#202150", "#4b4d95", "#ffffff"];
 
 export function Confetti({ count = 36 }: { count?: number }) {
   const pieces = Array.from({ length: count }, (_, i) => {

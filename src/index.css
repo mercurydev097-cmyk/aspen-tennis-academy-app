@@ -4,21 +4,21 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy-900: #14283d;
-  --color-navy-800: #1a3350;
-  --color-navy-700: #1f3a56;
-  --color-navy-600: #2b4d70;
+  --color-navy-900: #202150;
+  --color-navy-800: #2a2b66;
+  --color-navy-700: #34367c;
+  --color-navy-600: #4b4d95;
 
-  --color-pine-600: #2f6b45;
-  --color-pine-500: #3a8054;
-  --color-pine-100: #e0efe5;
-  --color-pine-50: #eef7f1;
+  --color-pine-600: #0086a3;
+  --color-pine-500: #00b4d8;
+  --color-pine-100: #d4f3fa;
+  --color-pine-50: #ebfafd;
 
-  --color-gold-500: #d49d2e;
-  --color-gold-100: #f9ecd4;
-  --color-gold-50: #fdf6e9;
+  --color-gold-500: #4f8a0a;
+  --color-gold-100: #e4f2cb;
+  --color-gold-50: #f2f9e8;
 
-  --color-ball: #c9e23a;
+  --color-ball: #7bbb0e;
 
   --color-ink-900: #10161f;
   --color-ink-500: #6b7684;

@@ -1,6 +1,7 @@
+import { BrandLogo } from "../components/BrandLogo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mountain } from "lucide-react";
+import { } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 
@@ -18,19 +19,11 @@ export function SignUp() {
     <div className="flex min-h-full flex-col">
       <div className="bg-navy-900 px-7 pb-8 pt-10 text-white">
         <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-            <Mountain size={18} />
-          </div>
-          <div>
-            <p className="text-[15px] font-extrabold leading-none tracking-wide">ASPEN</p>
-            <p className="mt-0.5 text-[9px] font-bold tracking-[0.2em] text-white/60">
-              TENNIS ACADEMY
-            </p>
-          </div>
+          <BrandLogo size={40} />
         </div>
         <h1 className="text-[26px] font-extrabold leading-tight">Create your family account</h1>
         <p className="mt-1 text-[13px] text-white/60">
-          Manage classes, camps, and events for your whole family.
+          One account gets everyone on the court.
         </p>
       </div>
 

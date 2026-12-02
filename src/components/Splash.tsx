@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mountain } from "lucide-react";
+import { LOGO_SRC } from "./BrandLogo";
 
 const SEEN_KEY = "aspen-splash-seen";
+const KIDS_SRC = `${import.meta.env.BASE_URL}splash-kids.jpg`;
 
 export function useSplash() {
   const [show, setShow] = useState(() => {
@@ -23,137 +24,121 @@ export function useSplash() {
   return { show, close };
 }
 
-/** Animated baseline-view court, used until public/splash.mp4 is dropped in. */
-function CourtScene() {
+// Timeline in seconds
+const LOGO_AT = 1.0; // logo starts forming on top of the photo
+const PHOTO_FADE_AT = 3.0; // photo starts fading out
+const PHOTO_FADE_DUR = 1.0;
+const END_AT = PHOTO_FADE_AT + PHOTO_FADE_DUR + 2.0; // logo stays 2s after the photo is gone
+
+/** Logo that "forms": mountains and racket rise into place, then the wordmark writes in. */
+function FormingLogo({ onMissing }: { onMissing: () => void }) {
+  // The logo image is split in two stacked copies: top art and bottom wordmark.
+  const SPLIT = 62; // percent of height where the art ends and the wordmark begins
+  const common = "absolute inset-0 h-full w-full object-contain";
   return (
-    <div className="absolute inset-0 overflow-hidden bg-gradient-to-b from-navy-900 via-navy-800 to-[#0c1a29]">
-      <motion.div
-        className="absolute inset-0"
-        initial={{ scale: 1.15, y: 30 }}
-        animate={{ scale: 1, y: 0 }}
-        transition={{ duration: 6, ease: "easeOut" }}
-      >
-        <svg viewBox="0 0 430 900" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="court" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#2c5a46" />
-              <stop offset="1" stopColor="#1d4435" />
-            </linearGradient>
-            <radialGradient id="glow" cx="50%" cy="38%" r="60%">
-              <stop offset="0" stopColor="#c9e23a" stopOpacity="0.28" />
-              <stop offset="1" stopColor="#c9e23a" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <polygon points="150,330 280,330 420,900 10,900" fill="url(#court)" opacity="0.9" />
-          <g stroke="white" strokeOpacity="0.55" strokeWidth="2" fill="none">
-            <line x1="150" y1="330" x2="10" y2="900" />
-            <line x1="280" y1="330" x2="420" y2="900" />
-            <line x1="150" y1="330" x2="280" y2="330" />
-            <line x1="188" y1="330" x2="140" y2="900" />
-            <line x1="242" y1="330" x2="290" y2="900" />
-            <line x1="172" y1="500" x2="258" y2="500" />
-            <line x1="215" y1="330" x2="215" y2="500" />
-          </g>
-          <rect x="0" y="0" width="430" height="900" fill="url(#glow)" />
-        </svg>
-      </motion.div>
-
-      {/* Slow ball arc */}
-      <motion.div
-        className="absolute h-4 w-4 rounded-full bg-ball shadow-[0_0_22px_6px_rgba(201,226,58,0.45)]"
-        initial={{ left: "78%", top: "62%", scale: 1.4, opacity: 0 }}
-        animate={{
-          left: ["78%", "58%", "50%"],
-          top: ["62%", "28%", "40%"],
-          scale: [1.4, 0.8, 0.6],
-          opacity: [0, 1, 1],
-        }}
-        transition={{ duration: 3.4, ease: "easeInOut", times: [0, 0.55, 1] }}
+    <div className="relative aspect-[843/708] w-full">
+      <motion.img
+        src={LOGO_SRC}
+        alt=""
+        draggable={false}
+        onError={onMissing}
+        className={common}
+        initial={{ clipPath: `inset(100% 0% ${100 - SPLIT}% 0%)`, filter: "blur(14px)", scale: 0.86, opacity: 0 }}
+        animate={{ clipPath: `inset(0% 0% ${100 - SPLIT}% 0%)`, filter: "blur(0px)", scale: 1, opacity: 1 }}
+        transition={{ delay: LOGO_AT, duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
       />
-
-      {/* Court light sweep */}
-      <motion.div
-        className="absolute -inset-y-10 w-40 -skew-x-12 bg-white/10 blur-2xl"
-        initial={{ left: "-30%" }}
-        animate={{ left: "130%" }}
-        transition={{ duration: 3.4, delay: 0.6, ease: "easeInOut" }}
+      <motion.img
+        src={LOGO_SRC}
+        alt="Aspen Tennis Academy"
+        draggable={false}
+        className={common}
+        initial={{ clipPath: `inset(${SPLIT}% 100% 0% 0%)`, filter: "blur(6px)", opacity: 0 }}
+        animate={{ clipPath: `inset(${SPLIT}% 0% 0% 0%)`, filter: "blur(0px)", opacity: 1 }}
+        transition={{ delay: LOGO_AT + 1.2, duration: 1.1, ease: "easeOut" }}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-navy-900/80 via-transparent to-navy-900/50" />
     </div>
   );
 }
 
 export function Splash({ onDone }: { onDone: () => void }) {
-  const [videoOn, setVideoOn] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const ref = useRef<HTMLVideoElement>(null);
+  const [photoOk, setPhotoOk] = useState(true);
+  const [logoOk, setLogoOk] = useState(true);
   const finish = () => setExiting(true);
 
   useEffect(() => {
-    const t = window.setTimeout(finish, videoOn ? 7500 : 5200);
+    const t = window.setTimeout(finish, END_AT * 1000);
     return () => window.clearTimeout(t);
-  }, [videoOn]);
+  }, []);
 
   return (
     <AnimatePresence onExitComplete={onDone}>
       {!exiting && (
         <motion.div
           key="splash"
-          className="absolute inset-0 z-[60] overflow-hidden bg-navy-900"
-          exit={{ opacity: 0, scale: 1.04 }}
-          transition={{ duration: 0.7, ease: "easeInOut" }}
+          className="absolute inset-0 z-[60] overflow-hidden bg-white"
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6, ease: "easeInOut" }}
         >
-          <CourtScene />
-          <video
-            ref={ref}
-            src={`${import.meta.env.BASE_URL}splash.mp4`}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${videoOn ? "opacity-100" : "opacity-0"}`}
-            autoPlay
-            muted
-            playsInline
-            preload="auto"
-            onPlaying={() => setVideoOn(true)}
-            onEnded={finish}
-            onError={() => setVideoOn(false)}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-navy-900/85 via-navy-900/10 to-navy-900/40" />
+          {/* Children photo: slow zoom, then fades away to reveal the logo */}
+          <motion.div
+            className="absolute inset-0 bg-navy-900"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ delay: PHOTO_FADE_AT, duration: PHOTO_FADE_DUR, ease: "easeInOut" }}
+          >
+            {photoOk && (
+              <motion.img
+                src={KIDS_SRC}
+                alt=""
+                draggable={false}
+                onError={() => setPhotoOk(false)}
+                className="absolute inset-0 h-full w-full object-cover"
+                initial={{ scale: 1.02, opacity: 0, objectPosition: "18% 50%" }}
+                animate={{ scale: 1.2, opacity: 1, objectPosition: "72% 50%" }}
+                transition={{ scale: { duration: PHOTO_FADE_AT + PHOTO_FADE_DUR, ease: "linear" }, objectPosition: { duration: PHOTO_FADE_AT + PHOTO_FADE_DUR, ease: "easeInOut" }, opacity: { duration: 0.8 } }}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-navy-900/55 via-transparent to-navy-900/25" />
+          </motion.div>
 
-          <div className="absolute inset-x-0 bottom-0 flex flex-col items-center px-8 pb-24 text-center text-white">
+          {/* Logo forms on top of the photo, on a soft white card that melts into the white background */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-8">
             <motion.div
-              initial={{ scale: 0.4, opacity: 0, rotate: -12 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ delay: 1.2, type: "spring", stiffness: 140, damping: 14 }}
-              className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-navy-900 shadow-[var(--shadow-float)]"
+              initial={{ opacity: 0, scale: 0.94, boxShadow: "0 24px 60px -12px rgba(20,21,58,0.55)" }}
+              animate={{ opacity: 1, scale: 1, boxShadow: "0 0px 0px 0px rgba(20,21,58,0)" }}
+              transition={{
+                opacity: { delay: LOGO_AT - 0.3, duration: 0.8 },
+                scale: { delay: LOGO_AT - 0.3, duration: 0.8 },
+                boxShadow: { delay: PHOTO_FADE_AT, duration: PHOTO_FADE_DUR },
+              }}
+              className="w-full max-w-[320px] rounded-[28px] bg-white/95 px-7 py-6"
             >
-              <Mountain size={30} />
+            {logoOk ? (
+              <FormingLogo onMissing={() => setLogoOk(false)} />
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: LOGO_AT, duration: 1.2 }}
+                className="text-center text-navy-900"
+              >
+                <p className="text-[34px] font-extrabold tracking-[0.2em]">ASPEN</p>
+                <p className="mt-1 text-[11px] font-bold tracking-[0.35em]">TENNIS ACADEMY</p>
+              </motion.div>
+            )}
             </motion.div>
-            <motion.p
-              initial={{ opacity: 0, letterSpacing: "0.6em", y: 12 }}
-              animate={{ opacity: 1, letterSpacing: "0.22em", y: 0 }}
-              transition={{ delay: 1.8, duration: 1.2, ease: "easeOut" }}
-              className="mt-5 text-[34px] font-extrabold"
-            >
-              ASPEN
-            </motion.p>
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ delay: 2.6, duration: 0.8, ease: "easeOut" }}
-              className="mt-2 h-[2px] w-24 origin-center bg-ball"
+              transition={{ delay: LOGO_AT + 2.4, duration: 0.8, ease: "easeOut" }}
+              className="mt-6 h-[3px] w-20 origin-center rounded-full bg-ball"
             />
-            <motion.p
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 3, duration: 0.9 }}
-              className="mt-3 text-[11px] font-semibold tracking-[0.35em] text-white/80"
-            >
-              TENNIS ACADEMY
-            </motion.p>
           </div>
 
           <button
             onClick={finish}
-            className="absolute right-5 top-6 rounded-full bg-white/15 px-3.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur"
+            className="absolute right-5 top-14 z-10 rounded-full bg-navy-900/80 px-3.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur"
           >
             Skip
           </button>

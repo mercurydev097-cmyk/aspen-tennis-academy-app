@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-ink-200 via-ink-100 to-ink-200 p-0 sm:p-6">
       {/* Device body */}
-      <div className="relative w-full sm:w-auto sm:rounded-[62px] sm:bg-[#0b0f14] sm:p-[13px] sm:shadow-[0_40px_80px_-20px_rgba(20,40,61,0.45),0_0_0_2px_#3a4655,0_0_0_5px_#161d27]">
+      <div className="relative w-full sm:w-auto sm:rounded-[62px] sm:bg-[#0b0f14] sm:p-[13px] sm:shadow-[0_40px_80px_-20px_rgba(32,33,80,0.45),0_0_0_2px_#3a4655,0_0_0_5px_#161d27]">
         <SideButton className="-left-[7px] top-[120px] h-8" />
         <SideButton className="-left-[7px] top-[180px] h-14" />
         <SideButton className="-left-[7px] top-[250px] h-14" />

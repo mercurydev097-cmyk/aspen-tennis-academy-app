@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Clock, MapPin, Mountain } from "lucide-react";
+import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react";
 import qrcode from "qrcode-generator";
+import { BrandLogo } from "../components/BrandLogo";
 import { useAppState } from "../context/AppState";
 import { formatLongDate } from "../data/mockData";
 
@@ -38,9 +39,7 @@ export function Pass() {
         className="overflow-hidden rounded-3xl bg-white text-navy-900 shadow-[var(--shadow-float)]"
       >
         <div className="flex items-center gap-3 bg-pine-600 px-6 py-4 text-white">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
-            <Mountain size={18} />
-          </div>
+          <BrandLogo size={26} className="!rounded-xl !px-2 !py-1 shadow-none" />
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/70">Check-in pass</p>
             <p className="text-[15px] font-extrabold leading-tight">{session.title}</p>

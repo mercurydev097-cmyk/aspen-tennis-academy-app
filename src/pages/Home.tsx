@@ -1,7 +1,8 @@
 import { useNavigate } from "react-router-dom";
-import { Bell, ChevronRight, Crown, Mountain, Plus, QrCode, Tag, Trophy } from "lucide-react";
+import { Bell, ChevronRight, Crown, Plus, QrCode, Tag, Trophy } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import { BrandLogo } from "../components/BrandLogo";
 import { Avatar } from "../components/ui/Avatar";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
@@ -46,17 +47,7 @@ export function Home() {
   return (
     <div className="px-6 pb-8 pt-12">
       <div className="mb-7 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 text-white">
-            <Mountain size={18} />
-          </div>
-          <div>
-            <p className="text-[13px] font-extrabold leading-none text-navy-900">ASPEN</p>
-            <p className="text-[9px] font-semibold tracking-wider text-ink-500">
-              TENNIS ACADEMY
-            </p>
-          </div>
-        </div>
+        <BrandLogo size={34} dark className="!px-2.5 !py-1" />
         <div className="flex items-center gap-3">
           <button className="flex h-9 w-9 items-center justify-center rounded-full bg-ink-100 text-ink-500">
             <Bell size={16} />
