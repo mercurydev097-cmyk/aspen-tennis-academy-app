@@ -1,7 +1,6 @@
 import { BrandLogo } from "../components/BrandLogo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 
@@ -21,16 +20,13 @@ export function SignUp() {
         <div className="mb-6 flex items-center gap-2.5">
           <BrandLogo size={40} />
         </div>
-        <h1 className="text-[26px] font-extrabold leading-tight">Create your family account</h1>
-        <p className="mt-1 text-[13px] text-white/60">
-          One account gets everyone on the court.
-        </p>
+        <h1 className="text-[26px] font-extrabold leading-tight">Create account</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-7 pb-10 pt-7">
         <div className="flex flex-col gap-4">
-          <Input label="Full name" placeholder="Sarah Mitchell" required />
-          <Input label="Email" type="email" placeholder="you@email.com" required />
+          <Input label="Full name" placeholder="Enter your name" required />
+          <Input label="Email" type="email" placeholder="Enter your email address" required />
           <Input label="Password" type="password" placeholder="••••••••" required />
           <Input label="Confirm password" type="password" placeholder="••••••••" required />
         </div>

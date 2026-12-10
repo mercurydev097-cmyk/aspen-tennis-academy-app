@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, Plus, Users } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Avatar } from "../components/ui/Avatar";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
@@ -56,13 +56,6 @@ export function Family() {
           <Plus size={16} /> Add Family Member
         </button>
 
-        <div className="mt-2 flex items-start gap-3 rounded-2xl bg-pine-50 p-4">
-          <Users size={18} className="mt-0.5 shrink-0 text-pine-600" />
-          <p className="text-[13px] leading-relaxed text-pine-600">
-            <span className="font-bold">Made for the whole family.</span> Everyone stays
-            under one login and one easy checkout.
-          </p>
-        </div>
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { BatteryFull, Signal, Wifi } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { AnimatePresence, motion } from "framer-motion";
 import { Splash, useSplash } from "../Splash";
+import { TapBall } from "../TapBall";
 
 // iPhone 14 Pro Max: 430 x 932 pt screen, plus a 13px bezel on each side.
 const BEZEL = 13;
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const splash = useSplash();
   const scale = useFitScale();
+  const screenRef = useRef<HTMLDivElement>(null);
   const showNav = TAB_ROUTES.includes(location.pathname);
 
   return (
@@ -47,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SideButton className="-right-[7px] top-[250px] h-28" />
 
         {/* Screen */}
-        <div className="relative isolate flex h-screen w-full max-w-[430px] flex-col overflow-hidden bg-surface sm:h-[932px] sm:w-[430px] sm:rounded-[55px]">
+        <div ref={screenRef} className="relative isolate flex h-screen w-full max-w-[430px] flex-col overflow-hidden bg-surface sm:h-[932px] sm:w-[430px] sm:rounded-[55px]">
           {/* Dynamic island */}
           <div className="pointer-events-none absolute left-1/2 top-[12px] z-[80] hidden h-[37px] w-[126px] -translate-x-1/2 items-center justify-end rounded-full bg-black pr-3 sm:flex">
             <span className="h-3 w-3 rounded-full bg-[#10151c] ring-1 ring-[#1d2733]" />
@@ -82,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           {showNav && <BottomNav />}
           {splash.show && <Splash onDone={splash.close} />}
+          {!splash.show && <TapBall areaRef={screenRef} />}
         </div>
       </div>
       </div>
