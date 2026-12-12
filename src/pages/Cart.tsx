@@ -7,13 +7,13 @@ import { Card } from "../components/ui/Card";
 import { ScreenHeader } from "../components/layout/ScreenHeader";
 import { useAppState } from "../context/AppState";
 import { formatCurrency } from "../lib/utils";
-import { describeWhen, savedCard } from "../data/mockData";
+import { describeWhen } from "../data/mockData";
 import { useData, to24h } from "../data/store";
 import { cn } from "../lib/utils";
 
 export function Cart() {
   const navigate = useNavigate();
-  const { cart, getSession, getMember, confirmBooking } = useAppState();
+  const { cart, getSession, getMember, confirmBooking, defaultCard } = useAppState();
 
   const items = cart
     .map((item) => ({ ...item, session: getSession(item.sessionId), member: getMember(item.memberId) }))
@@ -195,9 +195,15 @@ export function Cart() {
             </div>
             <div className="flex-1">
               <p className="text-[14px] font-medium text-navy-900">
-                {savedCard.brand} ending in {savedCard.last4}
+                {defaultCard ? `${defaultCard.brand} ending in ${defaultCard.last4}` : "Debit or credit card"}
               </p>
-              <p className="text-[12px] text-ink-500">Card · Ready to use</p>
+              {defaultCard ? (
+                <p className="text-[12px] text-ink-500">Card · Ready to use</p>
+              ) : (
+                <button onClick={(e) => { e.stopPropagation(); navigate("/profile/payment"); }} className="text-[12px] font-semibold text-pine-600">
+                  No card saved yet. Add one
+                </button>
+              )}
             </div>
           </Card>
           )}
@@ -225,7 +231,7 @@ export function Cart() {
           <Toggle checked={oneClick} onChange={setOneClick} />
         </div>
 
-        <Button fullWidth className="mt-4" onClick={handleConfirm}>
+        <Button fullWidth className="mt-4" onClick={handleConfirm} disabled={method === "card" && !defaultCard}>
           Confirm &amp; Pay {formatCurrency(total)} <ArrowRight size={16} />
         </Button>
       </div>

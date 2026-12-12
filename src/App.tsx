@@ -25,6 +25,8 @@ import { About } from "./pages/About";
 import { Onboarding } from "./pages/Onboarding";
 import { Pass } from "./pages/Pass";
 import { Rewards } from "./pages/Rewards";
+import { CancelBooking } from "./pages/CancelBooking";
+import { Legal } from "./pages/Legal";
 import { AdminLayout, AdminLogin, RequireAdmin } from "./admin/AdminLayout";
 import { Overview } from "./admin/pages/Overview";
 import { Schedule } from "./admin/pages/Schedule";
@@ -59,6 +61,8 @@ function Screens() {
         <Route path="/welcome" element={<Onboarding />} />
         <Route path="/pass/:id" element={<Pass />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/cancel/:id" element={<CancelBooking />} />
+        <Route path="/legal/:doc" element={<Legal />} />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/signin" element={<SignIn />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

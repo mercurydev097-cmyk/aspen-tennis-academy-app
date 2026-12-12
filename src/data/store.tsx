@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "./mockData";
-import { buildSeed, DEMO_TODAY } from "./seed";
-import type { Booking, BookingStatus, Customer, DataSnapshot, Promo, Settings, WaitlistEntry } from "./types";
+import { buildSeed, DEMO_TODAY, pastClasses, seedBookings } from "./seed";
+import type { Booking, BookingStatus, CancelRequest, Customer, DataSnapshot, Promo, Settings, WaitlistEntry } from "./types";
 
 const KEY = "aspen-data-v1";
 
@@ -10,12 +10,20 @@ function load(): DataSnapshot {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d && Array.isArray(d.classes) && Array.isArray(d.bookings) && d.settings) return d as DataSnapshot;
+      if (d && Array.isArray(d.classes) && Array.isArray(d.bookings) && d.settings) return withHistory(d as DataSnapshot);
     }
   } catch {
     /* storage unavailable: fall back to seed */
   }
   return buildSeed();
+}
+
+/** Older saved data has no past classes. Add the month of history once so the Book page can show it. */
+function withHistory(d: DataSnapshot): DataSnapshot {
+  if (d.classes.some((c) => c.date && c.date < DEMO_TODAY)) return d;
+  const past = pastClasses().map((c) => ({ ...c }));
+  const pastBookings = seedBookings(past, d.customers).filter((b) => past.some((c) => c.id === b.sessionId)).map((b) => ({ ...b, id: `h-${b.id}` }));
+  return { ...d, classes: [...past, ...d.classes], bookings: [...pastBookings, ...d.bookings] };
 }
 
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -78,6 +86,10 @@ interface DataShape extends DataSnapshot {
   addBookings: (list: Booking[]) => void;
   updateBooking: (id: string, patch: Partial<Booking>) => void;
   resolveBooking: (id: string, to: "refund" | "credit") => void;
+  /** Player asks to cancel. Creates the booking record first if the admin side has none yet. */
+  requestCancel: (b: Omit<Booking, "id" | "createdAt" | "status" | "checkedIn" | "discount" | "method"> & { method?: Booking["method"] }, req: Omit<CancelRequest, "at" | "state">) => void;
+  /** Admin approves (refund or credit, as the player asked) or declines a cancel request. */
+  reviewCancel: (bookingId: string, approve: boolean) => void;
   // customers
   upsertCustomer: (c: Customer) => void;
   // promos
@@ -177,6 +189,42 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ),
             customers:
               to === "credit"
+                ? d.customers.map((c) => (c.id === b.customerId ? { ...c, credit: c.credit + b.amount } : c))
+                : d.customers,
+          };
+        }),
+      requestCancel: (b, req) =>
+        set((d) => {
+          const request: CancelRequest = { ...req, at: DEMO_TODAY, state: "pending" };
+          const existing = d.bookings.find(
+            (x) => x.sessionId === b.sessionId && x.customerId === b.customerId && x.playerName === b.playerName && x.status === "confirmed",
+          );
+          if (existing) return { ...d, bookings: d.bookings.map((x) => (x.id === existing.id ? { ...x, cancelRequest: request } : x)) };
+          return {
+            ...d,
+            bookings: [
+              ...d.bookings,
+              { ...b, id: uid("b"), method: b.method ?? "card", discount: 0, status: "confirmed", checkedIn: false, createdAt: DEMO_TODAY, cancelRequest: request },
+            ],
+          };
+        }),
+      reviewCancel: (bookingId, approve) =>
+        set((d) => {
+          const b = d.bookings.find((x) => x.id === bookingId);
+          if (!b?.cancelRequest) return d;
+          const req: CancelRequest = { ...b.cancelRequest, state: approve ? "approved" : "declined" };
+          const to = b.cancelRequest.wants;
+          return {
+            ...d,
+            bookings: d.bookings.map((x) =>
+              x.id === bookingId
+                ? approve
+                  ? { ...x, cancelRequest: req, status: to === "refund" ? "refunded" : "credited", checkedIn: false }
+                  : { ...x, cancelRequest: req }
+                : x,
+            ),
+            customers:
+              approve && to === "credit"
                 ? d.customers.map((c) => (c.id === b.customerId ? { ...c, credit: c.credit + b.amount } : c))
                 : d.customers,
           };

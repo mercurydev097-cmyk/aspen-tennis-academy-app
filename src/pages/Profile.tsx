@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { Avatar } from "../components/ui/Avatar";
 import { Card } from "../components/ui/Card";
-import { currentUser, savedCard } from "../data/mockData";
+import { currentUser } from "../data/mockData";
+import { useAppState } from "../context/AppState";
 
 const rows = [
   {
@@ -30,7 +31,7 @@ const rows = [
     to: "/profile/payment",
     icon: CreditCard,
     label: "Payment methods",
-    detail: `${savedCard.brand} ending in ${savedCard.last4}`,
+    detail: "",
   },
   {
     to: "/profile/notifications",
@@ -54,6 +55,9 @@ const rows = [
 
 export function Profile() {
   const navigate = useNavigate();
+  const { defaultCard } = useAppState();
+  const detailFor = (to: string, d: string) =>
+    to === "/profile/payment" ? (defaultCard ? `${defaultCard.brand} ending in ${defaultCard.last4}` : "No payment method added") : d;
 
   return (
     <div className="px-6 pb-8 pt-14">
@@ -86,7 +90,7 @@ export function Profile() {
             </div>
             <div className="flex-1">
               <p className="text-[14px] font-semibold text-navy-900">{row.label}</p>
-              <p className="text-[12px] text-ink-500">{row.detail}</p>
+              <p className="text-[12px] text-ink-500">{detailFor(row.to, row.detail)}</p>
             </div>
             <ChevronRight size={17} className="text-ink-300" />
           </Card>

@@ -15,7 +15,7 @@ export function SessionDetail() {
   const navigate = useNavigate();
   const { getSession, family, addToCart } = useAppState();
   const session = getSession(id ?? "");
-  const { bookedCount, isFull, waitlist, joinWaitlist, leaveWaitlist } = useData();
+  const { bookedCount, isFull, waitlist, joinWaitlist, leaveWaitlist, today } = useData();
 
   const eligibleMembers = useMemo(
     () => family.filter((m) => m.type === session?.type),
@@ -31,6 +31,7 @@ export function SessionDetail() {
     );
   }
 
+  const ended = !!session.date && session.date < today;
   const cancelled = session.status === "cancelled";
   const full = isFull(session.id);
   const spotsLeft = session.capacity ? Math.max(0, session.capacity - bookedCount(session.id)) : null;
@@ -71,7 +72,12 @@ export function SessionDetail() {
       </div>
 
       <div className="px-6 pt-7">
-        {cancelled && (
+        {ended && (
+          <div className="mb-4 rounded-xl bg-ink-100 p-3.5 text-[13px] font-semibold text-ink-500">
+            This class has already taken place. Book the next one from the schedule.
+          </div>
+        )}
+        {cancelled && !ended && (
           <div className="mb-4 rounded-xl bg-red-50 p-3.5 text-[13px] font-semibold text-red-700">
             This class has been cancelled and can no longer be booked.
           </div>
@@ -125,6 +131,7 @@ export function SessionDetail() {
           </p>
         )}
 
+        {!ended && <>
         <div className="mt-5 rounded-xl bg-ink-100 p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wide text-ink-500">
@@ -177,6 +184,12 @@ export function SessionDetail() {
         {!(full && !cancelled) && <Button fullWidth className="mt-6" onClick={handleBook} disabled={!selectedMemberId || cancelled || full}>
           {cancelled ? "Class cancelled" : "Book this session"} <ArrowLeft size={16} className="rotate-180" />
         </Button>}
+        </>}
+        {ended && (
+          <Button fullWidth className="mt-6" onClick={() => navigate("/book")}>
+            See upcoming classes <ArrowLeft size={16} className="rotate-180" />
+          </Button>
+        )}
       </div>
     </div>
   );

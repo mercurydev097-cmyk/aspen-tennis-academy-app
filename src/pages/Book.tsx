@@ -28,13 +28,15 @@ function weekDays(start: Date) {
   });
 }
 
-function ClassCard({ s, onOpen, full, spots }: { s: Session; onOpen: () => void; full: boolean; spots: number | null }) {
+type PastStatus = { label: string; tone: "green" | "blue" | "gray" | "red" };
+
+function ClassCard({ s, onOpen, full, spots, past }: { s: Session; onOpen: () => void; full: boolean; spots: number | null; past?: PastStatus }) {
   const cancelled = s.status === "cancelled";
-  const blocked = cancelled;
+  const blocked = cancelled && !past;
   return (
     <Card
       onClick={blocked ? undefined : onOpen}
-      className={cn("flex gap-3 p-4", blocked ? "opacity-60" : "cursor-pointer")}
+      className={cn("flex gap-3 p-4", blocked ? "opacity-60" : "cursor-pointer", past && "bg-white/70")}
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -56,7 +58,20 @@ function ClassCard({ s, onOpen, full, spots }: { s: Session; onOpen: () => void;
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end justify-between">
-        <span className="text-[16px] font-bold text-navy-900">{formatCurrency(s.price)}</span>
+        <span className={cn("text-[16px] font-bold", past ? "text-ink-400" : "text-navy-900")}>{formatCurrency(s.price)}</span>
+        {past ? (
+          <span
+            className={cn(
+              "rounded-xl px-3 py-2 text-[11.5px] font-bold",
+              past.tone === "green" && "bg-pine-50 text-pine-600",
+              past.tone === "blue" && "bg-gold-50 text-gold-500",
+              past.tone === "red" && "bg-red-50 text-red-600",
+              past.tone === "gray" && "bg-ink-100 text-ink-500"
+            )}
+          >
+            {past.label}
+          </span>
+        ) : (
         <span
           className={cn(
             "rounded-xl px-3.5 py-2 text-[12px] font-semibold",
@@ -65,7 +80,8 @@ function ClassCard({ s, onOpen, full, spots }: { s: Session; onOpen: () => void;
         >
           {cancelled ? "Cancelled" : full ? "Waitlist" : "Book now"}
         </span>
-        {!cancelled && !full && spots !== null && spots <= 3 && (
+        )}
+        {!past && !cancelled && !full && spots !== null && spots <= 3 && (
           <span className="mt-1 text-[11px] font-bold text-gold-500">{spots} spot{spots === 1 ? "" : "s"} left</span>
         )}
       </div>
@@ -76,12 +92,18 @@ function ClassCard({ s, onOpen, full, spots }: { s: Session; onOpen: () => void;
 export function Book() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<ProgramType>("adult");
-  const [weekIdx, setWeekIdx] = useState(0);
+  const [weekIdx, setWeekIdx] = useState(-1); // -1 = the week that contains today
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [location, setLocation] = useState<string>("all");
   const [tag, setTag] = useState<string>("all");
+  const [view, setView] = useState<"upcoming" | "past">("upcoming");
 
-  const { classes, settings, isFull, bookedCount } = useData();
+  const { classes, settings, isFull, bookedCount, today, bookings } = useData();
+  const monthAgo = useMemo(() => {
+    const d = new Date(`${today}T12:00:00`);
+    d.setDate(d.getDate() - 31);
+    return iso(d);
+  }, [today]);
   const adult = useMemo(
     () =>
       classes
@@ -99,15 +121,29 @@ export function Book() {
     for (let d = first; d <= last; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)) out.push(d);
     return out;
   }, [adult]);
-  const safeWeekIdx = Math.min(weekIdx, weekStarts.length - 1);
+  const todayWeek = Math.max(0, weekStarts.findIndex((w) => iso(w) === iso(sundayOf(today))));
+  const safeWeekIdx = Math.min(weekIdx < 0 ? todayWeek : weekIdx, weekStarts.length - 1);
   const days = weekDays(weekStarts[safeWeekIdx]);
 
+  const isPast = (s: Session) => (s.date ?? "") < today;
   const filteredAdult = adult.filter(
     (s) =>
-      (!selectedDate || s.date === selectedDate) &&
+      (selectedDate ? s.date === selectedDate : view === "upcoming" ? !isPast(s) : isPast(s) && (s.date ?? "") >= monthAgo) &&
       (location === "all" || s.location === location) &&
       (tag === "all" || s.tag === tag)
   );
+  if (!selectedDate && view === "past") filteredAdult.reverse();
+
+  /** What happened with a past class, from your family's point of view. */
+  const pastStatus = (s: Session): PastStatus => {
+    const mine = bookings.filter((b) => b.sessionId === s.id && b.customerId === "c-sarah");
+    const b = mine.find((x) => x.status === "confirmed") ?? mine[0];
+    if (b?.status === "confirmed") return b.checkedIn ? { label: "Attended", tone: "green" } : { label: "Booked, no check-in", tone: "gray" };
+    if (b?.status === "credited") return { label: "Cancelled, credited", tone: "blue" };
+    if (b?.status === "refunded") return { label: "Cancelled, refunded", tone: "blue" };
+    if (s.status === "cancelled") return { label: "Class cancelled", tone: "red" };
+    return { label: "Not booked", tone: "gray" };
+  };
 
   const grouped = useMemo(() => {
     const map = new Map<string, Session[]>();
@@ -150,7 +186,7 @@ export function Book() {
             <button
               aria-label="Previous week"
               disabled={safeWeekIdx === 0}
-              onClick={() => setWeekIdx((i) => i - 1)}
+              onClick={() => setWeekIdx(safeWeekIdx - 1)}
               className="flex h-8 w-8 items-center justify-center rounded-full text-navy-900 disabled:text-ink-300"
             >
               <ChevronLeft size={18} />
@@ -166,7 +202,8 @@ export function Book() {
                     onClick={() => setSelectedDate(active ? null : d.iso)}
                     className={cn(
                       "flex flex-col items-center rounded-xl py-1.5 transition-colors",
-                      active ? "bg-navy-900 text-white" : has ? "text-navy-900" : "text-ink-300"
+                      active ? "bg-navy-900 text-white" : has ? (d.iso < today ? "text-ink-400" : "text-navy-900") : "text-ink-300",
+                      d.iso === today && !active && "ring-1 ring-pine-500"
                     )}
                   >
                     <span className="text-[9px] font-bold tracking-wide">{d.dow}</span>
@@ -184,11 +221,26 @@ export function Book() {
             <button
               aria-label="Next week"
               disabled={safeWeekIdx === weekStarts.length - 1}
-              onClick={() => setWeekIdx((i) => i + 1)}
+              onClick={() => setWeekIdx(safeWeekIdx + 1)}
               className="flex h-8 w-8 items-center justify-center rounded-full text-navy-900 disabled:text-ink-300"
             >
               <ChevronRight size={18} />
             </button>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-ink-100 p-1">
+            {(["upcoming", "past"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => { setView(v); setSelectedDate(null); setWeekIdx(-1); }}
+                className={cn(
+                  "rounded-full py-1.5 text-[12px] font-bold capitalize transition-colors",
+                  view === v && !selectedDate ? "bg-white text-navy-900 shadow-sm" : "text-ink-500"
+                )}
+              >
+                {v === "past" ? "Past (30 days)" : "Upcoming"}
+              </button>
+            ))}
           </div>
 
           <div className="mt-3 flex gap-2">
@@ -231,7 +283,9 @@ export function Book() {
           </div>
 
           <div className="mb-3 mt-5 flex items-center justify-between">
-            <span className="text-[12px] text-ink-500">{filteredAdult.length} classes</span>
+            <span className="text-[12px] text-ink-500">
+              {filteredAdult.length} {!selectedDate && view === "past" ? "past " : ""}classes
+            </span>
           </div>
 
           {grouped.length === 0 && (
@@ -248,7 +302,7 @@ export function Book() {
                 </p>
                 <div className="flex flex-col gap-3">
                   {list.map((s) => (
-                    <ClassCard key={s.id} s={s} full={isFull(s.id)} spots={s.capacity ? Math.max(0, s.capacity - bookedCount(s.id)) : null} onOpen={() => navigate(`/session/${s.id}`)} />
+                    <ClassCard key={s.id} s={s} past={isPast(s) ? pastStatus(s) : undefined} full={isFull(s.id)} spots={s.capacity ? Math.max(0, s.capacity - bookedCount(s.id)) : null} onOpen={() => navigate(`/session/${s.id}`)} />
                   ))}
                 </div>
               </div>

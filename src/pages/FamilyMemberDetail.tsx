@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, Pencil, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Pencil, QrCode } from "lucide-react";
 import { Avatar } from "../components/ui/Avatar";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
@@ -11,7 +11,7 @@ import { useAppState } from "../context/AppState";
 export function FamilyMemberDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { family, getSession, removeFamilyMember, updateFamilyMember } = useAppState();
+  const { family, getSession, removeFamilyMember, upcoming, recordFor } = useAppState();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const member = family.find((m) => m.id === id);
@@ -23,12 +23,6 @@ export function FamilyMemberDetail() {
       </div>
     );
   }
-
-  const handleUnenroll = (sessionId: string) => {
-    updateFamilyMember(member.id, {
-      enrolledSessionIds: member.enrolledSessionIds.filter((s) => s !== sessionId),
-    });
-  };
 
   const handleRemove = () => {
     removeFamilyMember(member.id);
@@ -64,6 +58,7 @@ export function FamilyMemberDetail() {
         <h3 className="mb-3 text-[13px] font-bold uppercase tracking-wide text-ink-500">
           Enrolled Programs
         </h3>
+        <p className="-mt-1.5 mb-3 text-[12px] text-ink-500">Tap a program to see its check-in pass and details.</p>
         <div className="flex flex-col gap-2.5">
           {member.enrolledSessionIds.length === 0 && (
             <p className="text-[13px] text-ink-500">Not enrolled in anything yet.</p>
@@ -71,22 +66,37 @@ export function FamilyMemberDetail() {
           {member.enrolledSessionIds.map((sid) => {
             const s = getSession(sid);
             if (!s) return null;
+            const booking = upcoming.find((u) => u.sessionId === sid && u.memberId === member.id);
+            const rec = recordFor(sid, member.id);
+            const status =
+              rec?.status === "refunded" || rec?.status === "credited" || rec?.status === "cancelled"
+                ? { label: "Cancelled", cls: "text-ink-400", off: true }
+                : rec?.cancelRequest?.state === "pending"
+                  ? { label: "Cancel requested", cls: "text-gold-500", off: false }
+                  : null;
             return (
-              <Card key={sid} className="flex items-center gap-3 p-3.5">
+              <Card
+                key={sid}
+                onClick={() => navigate(booking ? `/pass/${booking.id}` : `/session/${sid}`)}
+                className="flex cursor-pointer items-center gap-3 p-3.5 active:scale-[0.99]"
+              >
                 <div className="flex-1">
-                  <Badge tone={s.type === "adult" ? "pine" : "gold"}>{s.type}</Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone={s.type === "adult" ? "pine" : "gold"}>{s.type}</Badge>
+                    {status && <span className={`text-[11px] font-bold ${status.cls}`}>{status.label}</span>}
+                  </div>
                   <p className="mt-1 text-[14px] font-semibold text-navy-900">{s.title}</p>
                   <p className="text-[12px] text-ink-500">
                     {s.schedule} · {s.time}
                   </p>
                 </div>
-                <button
-                  onClick={() => handleUnenroll(sid)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-100 text-ink-500"
-                  aria-label="Unenroll"
-                >
-                  <X size={14} />
-                </button>
+                {booking && !status?.off ? (
+                  <span className="flex items-center gap-1 rounded-lg bg-navy-900 px-2.5 py-1.5 text-[11px] font-semibold text-white">
+                    <QrCode size={12} /> Pass
+                  </span>
+                ) : (
+                  <ChevronRight size={16} className="text-ink-300" />
+                )}
               </Card>
             );
           })}

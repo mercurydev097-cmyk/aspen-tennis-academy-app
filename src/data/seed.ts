@@ -8,11 +8,45 @@ export const NTRP = ["2.5", "3.0", "3.5", "4.0", "4.5"];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+const MS_DAY = 86400000;
+function shiftIso(iso: string, days: number) {
+  const d = new Date(new Date(`${iso}T12:00:00`).getTime() + days * MS_DAY);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function dayLabel(iso: string) {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/**
+ * About a month of past classes, made by repeating this week's weekly classes
+ * back in time. Gives the Book page a history to show.
+ */
+export function pastClasses(): Session[] {
+  const templates = sessions.filter((s) => s.type === "adult" && s.date && s.status !== "cancelled" && s.date <= "2026-10-29");
+  const out: Session[] = [];
+  for (const t of templates) {
+    for (let k = 1; k <= 5; k++) {
+      const date = shiftIso(t.date!, -7 * k);
+      if (date >= DEMO_TODAY || date < shiftIso(DEMO_TODAY, -31)) continue;
+      out.push({
+        ...t,
+        id: `${t.id}-w${k}`,
+        date,
+        schedule: dayLabel(date),
+        status: t.id === "sunrise-beauties-1027" && k === 2 ? "cancelled" : "open",
+        capacity: t.type === "adult" ? 12 : 16,
+        seriesId: `series-${slug(t.title)}-${slug(t.location)}`,
+      });
+    }
+  }
+  return out;
+}
+
 function seedClasses(): Session[] {
-  return sessions.map((s) => ({
+  return [...pastClasses(), ...sessions].map((s) => ({
     ...s,
-    capacity: s.id === "mix-drill-1026" ? 8 : s.type === "adult" ? 12 : 16,
-    seriesId: s.date ? `series-${slug(s.title)}-${slug(s.location)}` : undefined,
+    capacity: s.capacity ?? (s.id === "mix-drill-1026" ? 8 : s.type === "adult" ? 12 : 16),
+    seriesId: s.seriesId ?? (s.date ? `series-${slug(s.title)}-${slug(s.location)}` : undefined),
   }));
 }
 
@@ -52,7 +86,7 @@ function seedCustomers(): Customer[] {
   }));
 }
 
-function seedBookings(classes: Session[], customers: Customer[]): Booking[] {
+export function seedBookings(classes: Session[], customers: Customer[]): Booking[] {
   const pool = customers.flatMap((c) =>
     c.players.filter((p) => p.type === "adult").map((p) => ({ c, p }))
   );
@@ -85,7 +119,7 @@ function seedBookings(classes: Session[], customers: Customer[]): Booking[] {
         promoCode: promo ? "DEMO10" : undefined,
         method,
         status: cancelled ? "refunded" : "confirmed",
-        checkedIn: false,
+        checkedIn: !cancelled && !!s.date && s.date < DEMO_TODAY && j % 5 !== 4,
         createdAt: iso,
       });
     }
@@ -105,6 +139,27 @@ function seedBookings(classes: Session[], customers: Customer[]): Booking[] {
       createdAt: "2026-10-20",
     });
   }
+  // Sarah's own history over the past month, so the player app shows past records.
+  const sarahPast = classes
+    .filter((s) => s.date && s.date < DEMO_TODAY && (s.title.startsWith("Aspen Open Wednesday") || s.title.startsWith("Aspen Men")))
+    .sort((a, b) => (a.date! < b.date! ? -1 : 1));
+  sarahPast.forEach((s, i) => {
+    for (let k = out.length - 1; k >= 0; k--) if (out[k].sessionId === s.id && out[k].customerId === "c-sarah") out.splice(k, 1);
+    const status = i === 1 ? "credited" : s.status === "cancelled" ? "refunded" : "confirmed";
+    out.push({
+      id: `b-seed-sarah-past-${i}`,
+      sessionId: s.id,
+      customerId: "c-sarah",
+      playerName: "Sarah Mitchell",
+      amount: s.price,
+      discount: 0,
+      method: "card",
+      status,
+      checkedIn: status === "confirmed",
+      createdAt: shiftIso(s.date!, -3),
+      note: status === "credited" ? "Cancelled by player 2 days before class. Credit issued." : undefined,
+    });
+  });
   return out;
 }
 

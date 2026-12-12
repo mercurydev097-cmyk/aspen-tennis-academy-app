@@ -16,6 +16,17 @@ export interface Booking {
   checkedIn: boolean;
   createdAt: string; // ISO date yyyy-mm-dd
   note?: string;
+  /** A player asked to cancel this booking from the app. The admin approves or declines it. */
+  cancelRequest?: CancelRequest;
+}
+
+export interface CancelRequest {
+  reason: string;
+  note?: string;
+  wants: "refund" | "credit";
+  at: string; // ISO date
+  state: "pending" | "approved" | "declined";
+  lateRequest?: boolean; // sent inside the cancellation cutoff window
 }
 
 export interface CustomerPlayer {
@@ -100,6 +111,8 @@ export interface Settings {
   };
   about: AboutContent;
   banner?: OfferBanner;
+  /** Privacy policy and terms shown in the app. Optional for older saved data. */
+  legal?: { privacy: string; terms: string };
 }
 
 export interface DataSnapshot {

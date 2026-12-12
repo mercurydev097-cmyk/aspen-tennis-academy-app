@@ -15,7 +15,8 @@ const classLabel = (c: Session) => (c.date ? `${shortDate(c.date)} ${c.startTime
 export function Bookings() {
   const [params, setParams] = useSearchParams();
   const classId = params.get("class") ?? "all";
-  const { classes, bookings, customers, today, bookedCount, isFull, updateBooking, resolveBooking, addBookings, upsertCustomer } = useData();
+  const { classes, bookings, customers, today, bookedCount, isFull, updateBooking, resolveBooking, addBookings, upsertCustomer, reviewCancel } = useData();
+  const requests = bookings.filter((b) => b.status === "confirmed" && b.cancelRequest?.state === "pending");
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -66,6 +67,38 @@ export function Bookings() {
           </>
         }
       />
+
+      {requests.length > 0 && (
+        <Panel title={`Cancellation requests (${requests.length})`} className="mb-4">
+          <ul className="divide-y divide-ink-100">
+            {requests.map((b) => {
+              const k = classById(b.sessionId);
+              const fam = customers.find((c) => c.id === b.customerId);
+              const r = b.cancelRequest!;
+              return (
+                <li key={b.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-semibold text-navy-900">
+                      {b.playerName}{fam && fam.name !== b.playerName && <span className="font-normal text-ink-500"> ({fam.name})</span>}
+                    </p>
+                    <p className="text-[12.5px] text-ink-500">{k ? classLabel(k) : "Class"} · paid {money(b.amount)}</p>
+                    <p className="mt-0.5 text-[12.5px] text-navy-900">
+                      {r.reason}{r.note ? `: "${r.note}"` : ""} · wants <b>{r.wants === "refund" ? "a refund" : "account credit"}</b>
+                      {r.lateRequest && <span className="ml-1.5"><Pill tone="red">Late</Pill></span>}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Btn size="sm" onClick={() => reviewCancel(b.id, false)}>Decline</Btn>
+                    <Btn size="sm" variant="primary" onClick={() => reviewCancel(b.id, true)}>
+                      Approve {r.wants === "refund" ? "refund" : "credit"}
+                    </Btn>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Select

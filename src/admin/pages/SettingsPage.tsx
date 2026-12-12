@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { NTRP } from "../../data/seed";
 import { useData } from "../../data/store";
 import { DEFAULT_BANNER } from "../../data/types";
+import { DEFAULT_PRIVACY, DEFAULT_TERMS } from "../../data/legal";
 import { Btn, Field, Modal, PageHeader, Panel, TextArea, TextInput } from "../ui";
 
 function ListEditor({ label, items, onChange, inUse, onRename }: { label: string; items: string[]; onChange: (v: string[]) => void; inUse?: (v: string) => number; onRename?: (from: string, to: string) => void }) {
@@ -152,6 +153,18 @@ export function SettingsPage() {
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             <ListEditor label="Courts" items={a.courts} onChange={(v) => setAbout({ courts: v })} />
             <ListEditor label="Leagues" items={a.leagues} onChange={(v) => setAbout({ leagues: v })} />
+          </div>
+        </Panel>
+
+        <Panel title="Legal pages (shown in the player app)">
+          <p className="mb-3 text-[12.5px] text-ink-500">Start a line with "## " to make it a heading. The stores need a privacy policy before the app can go live, so have this checked before launch.</p>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Privacy policy">
+              <TextArea rows={14} value={settings.legal?.privacy ?? DEFAULT_PRIVACY} onChange={(e) => updateSettings({ legal: { privacy: e.target.value, terms: settings.legal?.terms ?? DEFAULT_TERMS } })} />
+            </Field>
+            <Field label="Terms of service">
+              <TextArea rows={14} value={settings.legal?.terms ?? DEFAULT_TERMS} onChange={(e) => updateSettings({ legal: { terms: e.target.value, privacy: settings.legal?.privacy ?? DEFAULT_PRIVACY } })} />
+            </Field>
           </div>
         </Panel>
 

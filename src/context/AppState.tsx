@@ -8,7 +8,14 @@ import {
   type UpcomingBooking,
 } from "../data/mockData";
 import { uid, useData } from "../data/store";
-import type { PayMethod } from "../data/types";
+import type { Booking, PayMethod } from "../data/types";
+
+export interface SavedCard {
+  id: string;
+  brand: string;
+  last4: string;
+  exp: string;
+}
 
 export interface CartItem {
   sessionId: string;
@@ -27,12 +34,33 @@ interface AppStateShape {
   confirmBooking: (opts?: { method?: PayMethod; promoCode?: string; discountRate?: number }) => void;
   getSession: (id: string) => Session | undefined;
   getMember: (id: string) => FamilyMember | undefined;
+  /** The admin-side booking record behind a family booking (status, refunds, cancel requests). */
+  recordFor: (sessionId: string, memberId: string) => Booking | undefined;
+  cards: SavedCard[];
+  defaultCard: SavedCard | undefined;
+  addCard: (c: Omit<SavedCard, "id">) => void;
+  removeCard: (id: string) => void;
+  setDefaultCard: (id: string) => void;
 }
 
 const AppStateContext = createContext<AppStateShape | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const { classes: sessions, addBookings, today } = useData();
+  const { classes: sessions, addBookings, today, bookings } = useData();
+  const [cards, setCards] = useState<SavedCard[]>([{ id: "card-1", brand: "Visa", last4: "4242", exp: "08/28" }]);
+  const [defaultCardId, setDefaultCardId] = useState<string | null>("card-1");
+  const addCard = (c: Omit<SavedCard, "id">) => {
+    const id = `card-${Date.now()}`;
+    setCards((list) => [...list, { ...c, id }]);
+    setDefaultCardId((d) => d ?? id);
+  };
+  const removeCard = (id: string) => {
+    setCards((list) => {
+      const next = list.filter((c) => c.id !== id);
+      setDefaultCardId((d) => (d === id ? next[0]?.id ?? null : d));
+      return next;
+    });
+  };
   const [family, setFamily] = useState<FamilyMember[]>(initialFamily);
   const [upcoming, setUpcoming] = useState<UpcomingBooking[]>(initialUpcoming);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -116,6 +144,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const getSession = (id: string) => sessions.find((s) => s.id === id);
   const getMember = (id: string) => family.find((m) => m.id === id);
+  const recordFor = (sessionId: string, memberId: string) => {
+    const m = family.find((f) => f.id === memberId);
+    if (!m) return undefined;
+    const list = bookings.filter((b) => b.sessionId === sessionId && b.customerId === "c-sarah" && b.playerName === m.name);
+    return list.find((b) => b.status === "confirmed") ?? list[list.length - 1];
+  };
+  const defaultCard = cards.find((c) => c.id === defaultCardId);
 
   const value = useMemo(
     () => ({
@@ -130,8 +165,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       confirmBooking,
       getSession,
       getMember,
+      recordFor,
+      cards,
+      defaultCard,
+      addCard,
+      removeCard,
+      setDefaultCard: (id: string) => setDefaultCardId(id),
     }),
-    [family, upcoming, cart, sessions]
+    [family, upcoming, cart, sessions, bookings, cards, defaultCardId]
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
