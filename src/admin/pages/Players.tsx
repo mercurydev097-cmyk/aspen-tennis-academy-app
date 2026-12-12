@@ -90,7 +90,8 @@ export function Players() {
 }
 
 function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
-  const { bookings, classes, upsertCustomer } = useData();
+  const { bookings, classes, upsertCustomer, settings } = useData();
+  const LEVELS = settings.playerLevels ?? NTRP;
   const [draft, setDraft] = useState<Customer>(c);
   const [creditAdj, setCreditAdj] = useState("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(c);
@@ -130,8 +131,9 @@ function Detail({ c, onClose }: { c: Customer; onClose: () => void }) {
             <TextInput value={p.name} onChange={(e) => setPlayer(p.id, { name: e.target.value })} />
             {p.type === "adult" ? (
               <Select value={p.level} onChange={(e) => setPlayer(p.id, { level: e.target.value })}>
-                <option value="">NTRP level</option>
-                {NTRP.map((n) => <option key={n} value={n}>NTRP {n}</option>)}
+                <option value="">Level</option>
+                {LEVELS.map((n) => <option key={n} value={n}>{n}</option>)}
+                {p.level && !LEVELS.includes(p.level) && <option value={p.level}>{p.level}</option>}
               </Select>
             ) : (
               <span className="text-[13px] text-ink-500">Junior</span>
@@ -170,7 +172,9 @@ function AddFamily({ onClose, onSave, today }: { onClose: () => void; onSave: (c
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [level, setLevel] = useState("3.0");
+  const { settings } = useData();
+  const LEVELS = settings.playerLevels ?? NTRP;
+  const [level, setLevel] = useState(LEVELS[0] ?? "");
   const [err, setErr] = useState("");
   const save = () => {
     if (!name.trim()) return setErr("Enter a name.");
@@ -186,8 +190,8 @@ function AddFamily({ onClose, onSave, today }: { onClose: () => void; onSave: (c
         <Field label="Name"><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Email"><TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Phone"><TextInput value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-        <Field label="Player level (NTRP)">
-          <Select value={level} onChange={(e) => setLevel(e.target.value)}>{NTRP.map((n) => <option key={n}>{n}</option>)}</Select>
+        <Field label="Player level">
+          <Select value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((n) => <option key={n}>{n}</option>)}</Select>
         </Field>
         {err && <p className="text-[13px] font-medium text-red-600">{err}</p>}
       </div>

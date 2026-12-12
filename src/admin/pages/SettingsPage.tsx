@@ -1,32 +1,67 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { NTRP } from "../../data/seed";
 import { useData } from "../../data/store";
 import { DEFAULT_BANNER } from "../../data/types";
 import { Btn, Field, Modal, PageHeader, Panel, TextArea, TextInput } from "../ui";
 
-function ListEditor({ label, items, onChange, inUse }: { label: string; items: string[]; onChange: (v: string[]) => void; inUse?: (v: string) => number }) {
+function ListEditor({ label, items, onChange, inUse, onRename }: { label: string; items: string[]; onChange: (v: string[]) => void; inUse?: (v: string) => number; onRename?: (from: string, to: string) => void }) {
   const [v, setV] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   const add = () => {
     const t = v.trim();
     if (!t || items.includes(t)) return;
     onChange([...items, t]);
     setV("");
   };
+  const remove = (i: string) => {
+    const used = inUse?.(i) ?? 0;
+    if (used > 0 && !window.confirm(`"${i}" is used by ${used} class${used === 1 ? "" : "es"}. Remove it from the list anyway? Those classes keep their current value.`)) return;
+    onChange(items.filter((x) => x !== i));
+  };
+  const saveRename = () => {
+    const from = editing;
+    const to = draft.trim();
+    setEditing(null);
+    if (!from || !to || to === from || items.includes(to)) return;
+    onChange(items.map((x) => (x === from ? to : x)));
+    onRename?.(from, to);
+  };
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
   return (
     <div>
       <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-500">{label}</p>
       <div className="mb-2 flex flex-wrap gap-1.5">
-        {items.map((i) => {
-          const used = inUse?.(i) ?? 0;
-          return (
-            <span key={i} className="inline-flex items-center gap-1 rounded-full bg-ink-100 py-1 pl-3 pr-1.5 text-[12.5px] font-medium text-navy-900">
-              {i}
-              <button disabled={used > 0 || items.length <= 1} title={used > 0 ? `Used by ${used} class${used === 1 ? "" : "es"}` : "Remove"} onClick={() => onChange(items.filter((x) => x !== i))} className="rounded-full p-0.5 text-ink-500 hover:bg-white disabled:opacity-30">
+        {items.map((i, idx) =>
+          editing === i ? (
+            <input
+              key={i}
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={saveRename}
+              onKeyDown={(e) => { if (e.key === "Enter") saveRename(); if (e.key === "Escape") setEditing(null); }}
+              className="rounded-full border border-pine-500 bg-white px-3 py-1 text-[12.5px] font-medium text-navy-900 outline-none"
+            />
+          ) : (
+            <span key={i} className="group inline-flex items-center gap-0.5 rounded-full bg-ink-100 py-1 pl-1.5 pr-1.5 text-[12.5px] font-medium text-navy-900">
+              <button title="Move left" onClick={() => move(idx, -1)} className="rounded-full px-1 text-ink-400 hover:bg-white disabled:opacity-20" disabled={idx === 0}><ChevronLeft size={12} /></button>
+              <button title="Click to rename" onClick={() => { setEditing(i); setDraft(i); }} className="px-1 hover:underline">{i}</button>
+              <button title="Move right" onClick={() => move(idx, 1)} className="rounded-full px-1 text-ink-400 hover:bg-white disabled:opacity-20" disabled={idx === items.length - 1}><ChevronRight size={12} /></button>
+              <button title="Remove" onClick={() => remove(i)} className="rounded-full p-0.5 text-ink-500 hover:bg-white hover:text-red-600">
                 <X size={13} />
               </button>
             </span>
-          );
-        })}
+          ),
+        )}
+        {items.length === 0 && <span className="text-[12.5px] text-ink-400">Nothing here yet. Add one below.</span>}
       </div>
       <div className="flex max-w-sm gap-2">
         <TextInput value={v} placeholder={`Add ${label.toLowerCase().replace(/s$/, "")}`} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
@@ -37,7 +72,14 @@ function ListEditor({ label, items, onChange, inUse }: { label: string; items: s
 }
 
 export function SettingsPage() {
-  const { settings, updateSettings, classes, resetData } = useData();
+  const { settings, updateSettings, classes, updateClass, customers, upsertCustomer, resetData } = useData();
+  /** When a list item is renamed, update every class that used the old name. */
+  const renameIn = (field: "location" | "coach" | "level" | "tag") => (from: string, to: string) =>
+    classes.forEach((c) => { if (c[field] === from) updateClass(c.id, { [field]: to }); });
+  const renamePlayerLevel = (from: string, to: string) =>
+    customers.forEach((c) => {
+      if (c.players.some((p) => p.level === from)) upsertCustomer({ ...c, players: c.players.map((p) => (p.level === from ? { ...p, level: to } : p)) });
+    });
   const [confirmReset, setConfirmReset] = useState(false);
   const a = settings.about;
   const setAbout = (patch: Partial<typeof a>) => updateSettings({ about: { ...a, ...patch } });
@@ -51,12 +93,13 @@ export function SettingsPage() {
       <div className="space-y-5">
         <Panel title="Lists used across the app">
           <div className="grid gap-6 md:grid-cols-2">
-            <ListEditor label="Locations" items={settings.locations} onChange={(v) => updateSettings({ locations: v })} inUse={(x) => classes.filter((c) => c.location === x).length} />
-            <ListEditor label="Instructors" items={settings.instructors} onChange={(v) => updateSettings({ instructors: v })} inUse={(x) => classes.filter((c) => c.coach === x).length} />
-            <ListEditor label="Levels" items={settings.levels} onChange={(v) => updateSettings({ levels: v })} inUse={(x) => classes.filter((c) => c.level === x).length} />
-            <ListEditor label="Drill tags" items={settings.tags} onChange={(v) => updateSettings({ tags: v })} inUse={(x) => classes.filter((c) => c.tag === x).length} />
+            <ListEditor label="Locations" items={settings.locations} onChange={(v) => updateSettings({ locations: v })} onRename={renameIn("location")} inUse={(x) => classes.filter((c) => c.location === x).length} />
+            <ListEditor label="Instructors" items={settings.instructors} onChange={(v) => updateSettings({ instructors: v })} onRename={renameIn("coach")} inUse={(x) => classes.filter((c) => c.coach === x).length} />
+            <ListEditor label="Class levels" items={settings.levels} onChange={(v) => updateSettings({ levels: v })} onRename={renameIn("level")} inUse={(x) => classes.filter((c) => c.level === x).length} />
+            <ListEditor label="Player levels" items={settings.playerLevels ?? NTRP} onChange={(v) => updateSettings({ playerLevels: v })} onRename={renamePlayerLevel} />
+            <ListEditor label="Drill tags" items={settings.tags} onChange={(v) => updateSettings({ tags: v })} onRename={renameIn("tag")} inUse={(x) => classes.filter((c) => c.tag === x).length} />
           </div>
-          <p className="mt-3 text-[12px] text-ink-500">Locations and drill tags appear as filters for players. An item can be removed only when no class uses it.</p>
+          <p className="mt-3 text-[12px] text-ink-500">Locations and drill tags appear as filters for players. Click any item to rename it (classes using it update too), use the arrows to reorder, and the x to remove.</p>
         </Panel>
 
         <Panel title="Home screen offer banner">

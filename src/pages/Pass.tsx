@@ -28,15 +28,16 @@ export function Pass() {
   }
 
   return (
-    <div className="min-h-full bg-navy-900 px-6 pb-10 pt-10 text-white">
+    <div className="flex min-h-full flex-col bg-navy-900 px-6 pb-10 pt-14 text-white">
       <button onClick={() => navigate(-1)} className="mb-6 flex h-9 w-9 items-center justify-center rounded-full bg-white/10">
         <ArrowLeft size={16} />
       </button>
+      <div className="flex flex-1 items-center">
       <motion.div
         initial={{ opacity: 0, y: 40, rotateX: 20 }}
         animate={{ opacity: 1, y: 0, rotateX: 0 }}
         transition={{ type: "spring", stiffness: 120, damping: 16 }}
-        className="overflow-hidden rounded-3xl bg-white text-navy-900 shadow-[var(--shadow-float)]"
+        className="w-full overflow-hidden rounded-3xl bg-white text-navy-900 shadow-[var(--shadow-float)]"
       >
         <div className="flex items-center gap-3 bg-pine-600 px-6 py-4 text-white">
           <BrandLogo size={26} className="!rounded-xl !px-2 !py-1 shadow-none" />
@@ -65,6 +66,7 @@ export function Pass() {
           <p className="flex items-center gap-2 text-ink-500"><MapPin size={14} /> {session.location}</p>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

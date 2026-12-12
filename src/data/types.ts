@@ -83,6 +83,8 @@ export interface Settings {
   locations: string[];
   instructors: string[];
   levels: string[];
+  /** Player skill levels the admin can edit (NTRP style). Optional for older saved data. */
+  playerLevels?: string[];
   tags: string[];
   defaultCapacity: number;
   cancelCutoffHours: number;

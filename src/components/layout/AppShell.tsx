@@ -76,7 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
                 exit={{ opacity: 0, x: -10 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
-                className="min-h-full"
+                className="grid min-h-full"
               >
                 {children}
               </motion.div>

@@ -23,10 +23,10 @@ export function Landing() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25, duration: 0.5 }}
-          className="mt-7 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-ball"
+          className="mt-7 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-center text-[10.5px] font-bold uppercase tracking-wider text-ball"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-ball" />
-          The Family Court, Reimagined
+          Your Court. Your Academy. Your Community.
         </motion.span>
       </div>
 
