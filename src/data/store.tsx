@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ensureSettings, pushDiff, refundBookings, subscribeAll } from "./remote";
 import type { Session } from "./mockData";
-import { buildSeed, DEMO_TODAY, pastClasses, seedBookings } from "./seed";
+import { buildSeed, defaultSettings, DEMO_TODAY, pastClasses, seedBookings } from "./seed";
 import type { Booking, BookingStatus, CancelRequest, Customer, DataSnapshot, Promo, Settings, WaitlistEntry } from "./types";
 
 const KEY = "aspen-data-v1";
@@ -25,6 +26,18 @@ function withHistory(d: DataSnapshot): DataSnapshot {
   const pastBookings = seedBookings(past, d.customers).filter((b) => past.some((c) => c.id === b.sessionId)).map((b) => ({ ...b, id: `h-${b.id}` }));
   return { ...d, classes: [...past, ...d.classes], bookings: [...pastBookings, ...d.bookings] };
 }
+
+/** Real local date as yyyy-mm-dd (used when connected to Firebase). */
+export function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function emptySnapshot(): DataSnapshot {
+  return { classes: [], bookings: [], customers: [], promos: [], waitlist: [], settings: defaultSettings() };
+}
+
+export type DataSource = "demo" | "firebase";
 
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -70,6 +83,11 @@ export type PromoCheck = { ok: true; promo: Promo } | { ok: false; reason: strin
 
 interface DataShape extends DataSnapshot {
   today: string;
+  source: DataSource;
+  /** Firebase mode: true once the first data has arrived. Always true in demo mode. */
+  loaded: boolean;
+  /** Firebase mode: last save or load problem, shown in the admin. */
+  syncError: string | null;
   waitlist: WaitlistEntry[];
   joinWaitlist: (e: Omit<WaitlistEntry, "id" | "createdAt">) => void;
   leaveWaitlist: (id: string) => void;
@@ -106,40 +124,77 @@ const Ctx = createContext<DataShape | null>(null);
 
 const counts = (b: Booking) => b.status === "confirmed";
 
-export function DataProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DataSnapshot>(load);
+export function DataProvider({ children, source = "demo" }: { children: ReactNode; source?: DataSource }) {
+  const live = source === "firebase";
+  const [data, setData] = useState<DataSnapshot>(() => (live ? emptySnapshot() : load()));
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const [loaded, setLoaded] = useState(!live);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const TODAY = live ? todayIso() : DEMO_TODAY;
 
-  // Another tab or app on this site (for example the desktop admin) changed the data: pick it up.
+  // Demo mode: another tab on this site changed the data, pick it up.
   useEffect(() => {
+    if (live) return;
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY) setData(load());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [live]);
 
   useEffect(() => {
+    if (live) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch {
       /* ignore */
     }
-  }, [data]);
+  }, [data, live]);
+
+  // Firebase mode: live updates from Firestore.
+  useEffect(() => {
+    if (!live) return;
+    let first = true;
+    ensureSettings(defaultSettings()).catch((e) => setSyncError(String(e.message ?? e)));
+    const stop = subscribeAll(
+      (key, items) => {
+        setData((d) => ({ ...d, [key]: items }));
+        if (first) { first = false; setLoaded(true); }
+      },
+      (s) => s && setData((d) => ({ ...d, settings: { ...defaultSettings(), ...s } })),
+      (e) => setSyncError(e.message),
+    );
+    return stop;
+  }, [live]);
 
   const value = useMemo<DataShape>(() => {
-    const set = (fn: (d: DataSnapshot) => DataSnapshot) => setData(fn);
+    const set = (fn: (d: DataSnapshot) => DataSnapshot) => {
+      const prev = dataRef.current;
+      const next = fn(prev);
+      if (next === prev) return;
+      dataRef.current = next;
+      setData(next);
+      if (live) pushDiff(prev, next).catch((e) => setSyncError(`Could not save: ${e.message ?? e}`));
+    };
+    /** Firebase mode: refunds go through Cloud Functions so card and ACH money really goes back. */
+    const refundRemote = (ids: string[], approveRequest = false) =>
+      refundBookings(ids, approveRequest).catch((e) => setSyncError(`Refund failed: ${e.message ?? e}`));
     const bookedCount = (sid: string) => data.bookings.filter((b) => b.sessionId === sid && counts(b)).length;
     const promoUses = (code: string) =>
       data.bookings.filter((b) => b.promoCode === code && b.status !== "refunded" && b.status !== "cancelled").length;
     return {
       ...data,
-      today: DEMO_TODAY,
+      today: TODAY,
+      source,
+      loaded,
+      syncError,
       waitlist: data.waitlist ?? [],
       joinWaitlist: (e) =>
         set((d) => {
           const list = d.waitlist ?? [];
           if (list.some((x) => x.sessionId === e.sessionId && x.playerName === e.playerName)) return d;
-          return { ...d, waitlist: [...list, { ...e, id: uid("w"), createdAt: DEMO_TODAY }] };
+          return { ...d, waitlist: [...list, { ...e, id: uid("w"), createdAt: TODAY }] };
         }),
       leaveWaitlist: (id) => set((d) => ({ ...d, waitlist: (d.waitlist ?? []).filter((x) => x.id !== id) })),
       addClasses: (list) => set((d) => ({ ...d, classes: [...d.classes, ...list] })),
@@ -154,7 +209,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         })),
       deleteClass: (id) =>
         set((d) => ({ ...d, classes: d.classes.filter((c) => c.id !== id) })),
-      cancelClass: (id, resolution) =>
+      cancelClass: (id, resolution) => {
+        if (live && resolution === "refund") {
+          const ids = dataRef.current.bookings.filter((b) => b.sessionId === id && b.status === "confirmed").map((b) => b.id);
+          set((d) => ({ ...d, classes: d.classes.map((c) => (c.id === id ? { ...c, status: "cancelled" } : c)) }));
+          refundRemote(ids);
+          return;
+        }
         set((d) => {
           const status: BookingStatus =
             resolution === "refund" ? "refunded" : resolution === "credit" ? "credited" : "cancelled";
@@ -167,7 +228,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             bookings: d.bookings.map((b) => (b.sessionId === id && b.status === "confirmed" ? { ...b, status } : b)),
             customers: d.customers.map((c) => (credits.has(c.id) ? { ...c, credit: c.credit + credits.get(c.id)! } : c)),
           };
-        }),
+        });
+      },
       reopenClass: (id) =>
         set((d) => ({ ...d, classes: d.classes.map((c) => (c.id === id ? { ...c, status: "open" } : c)) })),
       bookedCount,
@@ -178,7 +240,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addBookings: (list) => set((d) => ({ ...d, bookings: [...d.bookings, ...list] })),
       updateBooking: (id, patch) =>
         set((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
-      resolveBooking: (id, to) =>
+      resolveBooking: (id, to) => {
+        if (live && to === "refund") return void refundRemote([id]);
         set((d) => {
           const b = d.bookings.find((x) => x.id === id);
           if (!b || b.status !== "confirmed") return d;
@@ -192,10 +255,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
                 ? d.customers.map((c) => (c.id === b.customerId ? { ...c, credit: c.credit + b.amount } : c))
                 : d.customers,
           };
-        }),
+        });
+      },
       requestCancel: (b, req) =>
         set((d) => {
-          const request: CancelRequest = { ...req, at: DEMO_TODAY, state: "pending" };
+          const request: CancelRequest = { ...req, at: TODAY, state: "pending" };
           const existing = d.bookings.find(
             (x) => x.sessionId === b.sessionId && x.customerId === b.customerId && x.playerName === b.playerName && x.status === "confirmed",
           );
@@ -204,11 +268,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ...d,
             bookings: [
               ...d.bookings,
-              { ...b, id: uid("b"), method: b.method ?? "card", discount: 0, status: "confirmed", checkedIn: false, createdAt: DEMO_TODAY, cancelRequest: request },
+              { ...b, id: uid("b"), method: b.method ?? "card", discount: 0, status: "confirmed", checkedIn: false, createdAt: TODAY, cancelRequest: request },
             ],
           };
         }),
-      reviewCancel: (bookingId, approve) =>
+      reviewCancel: (bookingId, approve) => {
+        const target = dataRef.current.bookings.find((x) => x.id === bookingId);
+        if (live && approve && target?.cancelRequest?.wants === "refund") return void refundRemote([bookingId], true);
         set((d) => {
           const b = d.bookings.find((x) => x.id === bookingId);
           if (!b?.cancelRequest) return d;
@@ -228,7 +294,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
                 ? d.customers.map((c) => (c.id === b.customerId ? { ...c, credit: c.credit + b.amount } : c))
                 : d.customers,
           };
-        }),
+        });
+      },
       upsertCustomer: (c) =>
         set((d) => ({
           ...d,
@@ -256,14 +323,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!code) return { ok: false, reason: "Enter a promo code." };
         const p = data.promos.find((x) => x.code.toUpperCase() === code);
         if (!p || !p.active) return { ok: false, reason: "This promo code is not valid." };
-        if (p.expires && p.expires < DEMO_TODAY) return { ok: false, reason: "This promo code has expired." };
+        if (p.expires && p.expires < TODAY) return { ok: false, reason: "This promo code has expired." };
         if (p.limit && promoUses(p.code) >= p.limit) return { ok: false, reason: "This promo code has been fully used." };
         return { ok: true, promo: p };
       },
       updateSettings: (patch) => set((d) => ({ ...d, settings: { ...d.settings, ...patch } })),
-      resetData: () => setData(buildSeed()),
+      resetData: () => (live ? set(() => ({ ...buildSeed(), settings: dataRef.current.settings })) : setData(buildSeed())),
     };
-  }, [data]);
+  }, [data, live, loaded, syncError, source, TODAY]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

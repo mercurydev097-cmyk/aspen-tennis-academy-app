@@ -169,7 +169,11 @@ export function Bookings() {
                     <td className="px-2 py-2.5 text-ink-500">{shortDate(b.createdAt)}</td>
                     <td className="px-2 py-2.5 font-semibold text-navy-900">{money(b.amount)}{b.promoCode && <span className="block text-[11.5px] font-normal text-ink-500">{b.promoCode} (-{money(b.discount)})</span>}</td>
                     <td className="px-2 py-2.5 text-ink-500">{methodLabel[b.method]}</td>
-                    <td className="px-2 py-2.5"><Pill tone={statusTone[b.status]}>{statusLabel[b.status]}</Pill></td>
+                    <td className="px-2 py-2.5">
+                      <Pill tone={statusTone[b.status]}>{statusLabel[b.status]}</Pill>
+                      {b.paymentState === "processing" && <span className="ml-1"><Pill tone="blue">ACH clearing</Pill></span>}
+                      {b.paymentState === "failed" && <span className="ml-1"><Pill tone="red">Payment failed</Pill></span>}
+                    </td>
                     <td className="px-4 py-2.5 text-right">
                       {b.status === "confirmed" && (
                         <div className="flex justify-end gap-1.5">

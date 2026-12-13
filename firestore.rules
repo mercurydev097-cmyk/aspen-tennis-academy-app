@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Aspen Tennis Academy security rules.
+// Staff (a document in admins/{uid}) can read and change everything from the admin dashboard.
+// Families (signed in from the app) can read the schedule and settings, manage their own
+// family profile, read their own bookings, join or leave waitlists, and ask to cancel.
+// New bookings, refunds and payments are only written by Cloud Functions.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isMe(id) { return signedIn() && request.auth.uid == id; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /admins/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if false; // add staff in the Firebase console only
+    }
+
+    match /settings/{doc} {
+      allow read: if true; // academy info, policies and legal text are public
+      allow write: if isAdmin();
+    }
+
+    match /classes/{id} {
+      allow read: if true; // the schedule is public
+      allow write: if isAdmin();
+    }
+
+    match /promos/{code} {
+      allow read, write: if isAdmin(); // codes are checked by Cloud Functions, never listed to players
+    }
+
+    match /customers/{id} {
+      allow read: if isMe(id) || isAdmin();
+      // A family can create and edit its own profile, but never its account credit.
+      allow create: if isAdmin() || (isMe(id) && request.resource.data.credit == 0);
+      allow update: if isAdmin() || (isMe(id) && request.resource.data.credit == resource.data.credit);
+      allow delete: if isAdmin() || isMe(id);
+    }
+
+    match /bookings/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      // Families may only add a pending cancellation request to their own confirmed booking.
+      allow update: if isAdmin() || (
+        signedIn()
+        && resource.data.customerId == request.auth.uid
+        && resource.data.status == "confirmed"
+        && onlyChanges(["cancelRequest"])
+        && request.resource.data.cancelRequest.state == "pending"
+      );
+      allow create, delete: if isAdmin();
+    }
+
+    match /waitlist/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isAdmin() || (signedIn() && request.resource.data.customerId == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow update: if isAdmin();
+    }
+
+    // Checkout records written by Cloud Functions while a payment is in progress.
+    match /checkouts/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow write: if false;
+    }
+  }
+}

@@ -73,7 +73,7 @@ function ListEditor({ label, items, onChange, inUse, onRename }: { label: string
 }
 
 export function SettingsPage() {
-  const { settings, updateSettings, classes, updateClass, customers, upsertCustomer, resetData } = useData();
+  const { settings, updateSettings, classes, updateClass, customers, upsertCustomer, resetData, source } = useData();
   /** When a list item is renamed, update every class that used the old name. */
   const renameIn = (field: "location" | "coach" | "level" | "tag") => (from: string, to: string) =>
     classes.forEach((c) => { if (c[field] === from) updateClass(c.id, { [field]: to }); });
@@ -168,14 +168,21 @@ export function SettingsPage() {
           </div>
         </Panel>
 
-        <Panel title="Demo data">
-          <p className="mb-3 text-[13px] text-ink-500">Put every class, booking, player, promo code and setting back to the starting demo data.</p>
-          <Btn variant="danger" onClick={() => setConfirmReset(true)}>Reset demo data</Btn>
-        </Panel>
+        {source === "demo" ? (
+          <Panel title="Demo data">
+            <p className="mb-3 text-[13px] text-ink-500">Put every class, booking, player, promo code and setting back to the starting demo data.</p>
+            <Btn variant="danger" onClick={() => setConfirmReset(true)}>Reset demo data</Btn>
+          </Panel>
+        ) : classes.length === 0 ? (
+          <Panel title="Sample data for testing">
+            <p className="mb-3 text-[13px] text-ink-500">Your schedule is empty. For testing, you can load sample classes, families, bookings and promo codes. Only do this before launch, then delete them.</p>
+            <Btn onClick={() => setConfirmReset(true)}>Load sample data</Btn>
+          </Panel>
+        ) : null}
       </div>
 
-      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset demo data?" footer={<><Btn onClick={() => setConfirmReset(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { resetData(); setConfirmReset(false); }}>Reset</Btn></>}>
-        <p className="text-[13.5px] text-navy-900">Everything you changed in this browser will be replaced with the original sample data.</p>
+      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title={source === "demo" ? "Reset demo data?" : "Load sample data?"} footer={<><Btn onClick={() => setConfirmReset(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { resetData(); setConfirmReset(false); }}>{source === "demo" ? "Reset" : "Load"}</Btn></>}>
+        <p className="text-[13.5px] text-navy-900">{source === "demo" ? "Everything you changed in this browser will be replaced with the original sample data." : "Sample classes, families, bookings and promo codes will be added to your live database. Your settings stay as they are."}</p>
       </Modal>
     </>
   );

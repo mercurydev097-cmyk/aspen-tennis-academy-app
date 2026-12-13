@@ -1,4 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut as fbSignOut, type User } from "firebase/auth";
+import { auth, canUseFirebase } from "../lib/firebase";
+import { isAdmin as isAdminRemote } from "../data/remote";
+import { DataProvider, useData } from "../data/store";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { CalendarDays, CreditCard, LayoutDashboard, LogOut, Settings, Smartphone, Ticket, Users } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -27,8 +31,56 @@ function setAdmin(on: boolean) {
   }
 }
 
+type AuthState = { status: "loading" } | { status: "out" } | { status: "notAdmin"; user: User } | { status: "admin"; user: User };
+
+/** Firebase sign-in state plus the admin check (an admins/{uid} document must exist). */
+function useAdminAuth(): AuthState {
+  const [state, setState] = useState<AuthState>({ status: "loading" });
+  useEffect(() => {
+    if (!canUseFirebase) return;
+    return onAuthStateChanged(auth(), async (u) => {
+      if (!u) return setState({ status: "out" });
+      try {
+        setState((await isAdminRemote(u.uid)) ? { status: "admin", user: u } : { status: "notAdmin", user: u });
+      } catch {
+        setState({ status: "notAdmin", user: u });
+      }
+    });
+  }, []);
+  return state;
+}
+
+function Centered({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-screen items-center justify-center bg-ink-200 p-4">{children}</div>;
+}
+
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  return isAdmin() ? <>{children}</> : <Navigate to="/admin/login" replace />;
+  if (!canUseFirebase) return isAdmin() ? <>{children}</> : <Navigate to="/admin/login" replace />;
+  return <RequireFirebaseAdmin>{children}</RequireFirebaseAdmin>;
+}
+
+function RequireFirebaseAdmin({ children }: { children: ReactNode }) {
+  const a = useAdminAuth();
+  if (a.status === "loading") return <Centered><p className="text-[13px] text-ink-500">Loading…</p></Centered>;
+  if (a.status === "out") return <Navigate to="/admin/login" replace />;
+  if (a.status === "notAdmin")
+    return (
+      <Centered>
+        <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-[var(--shadow-float)]">
+          <h1 className="text-[20px] font-extrabold text-navy-900">No admin access yet</h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
+            You are signed in as <b>{a.user.email}</b>, but this account is not on the staff list. In Firestore, add a document to the <code>admins</code> collection with this ID:
+          </p>
+          <p className="mt-3 select-all break-all rounded-lg bg-ink-100 p-3 font-mono text-[12.5px] text-navy-900">{a.user.uid}</p>
+          <div className="mt-4 flex gap-2">
+            <Btn onClick={() => navigator.clipboard?.writeText(a.user.uid)}>Copy ID</Btn>
+            <Btn onClick={() => location.reload()}>I added it, check again</Btn>
+            <Btn onClick={() => fbSignOut(auth())}>Sign out</Btn>
+          </div>
+        </div>
+      </Centered>
+    );
+  return <DataProvider source="firebase">{children}</DataProvider>;
 }
 
 export function AdminLogin() {
@@ -36,8 +88,23 @@ export function AdminLogin() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
-  const submit = (e: FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState("");
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setErr(""); setInfo("");
+    if (canUseFirebase) {
+      setBusy(true);
+      try {
+        await signInWithEmailAndPassword(auth(), email.trim(), pw);
+        navigate("/admin", { replace: true });
+      } catch {
+        setErr("Incorrect email or password.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (email.trim().toLowerCase() === DEMO_EMAIL && pw === DEMO_PASSWORD) {
       setAdmin(true);
       navigate("/admin", { replace: true });
@@ -57,11 +124,26 @@ export function AdminLogin() {
             <TextInput type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
           </Field>
           {err && <p className="text-[12.5px] font-medium text-red-600">{err}</p>}
-          <Btn variant="primary" type="submit" className="w-full py-2.5">
-            Sign in
+          {info && <p className="text-[12.5px] font-medium text-pine-600">{info}</p>}
+          <Btn variant="primary" type="submit" className="w-full py-2.5" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
           </Btn>
+          {canUseFirebase && (
+            <button
+              type="button"
+              onClick={async () => {
+                setErr(""); setInfo("");
+                if (!email.trim()) return setErr("Enter your email first.");
+                try { await sendPasswordResetEmail(auth(), email.trim()); } catch { /* same message either way */ }
+                setInfo("If that email has an account, a reset link is on its way.");
+              }}
+              className="w-full text-center text-[12.5px] font-semibold text-pine-600"
+            >
+              Forgot password?
+            </button>
+          )}
         </div>
-        <div className="mt-5 rounded-lg bg-gold-50 p-3 text-[12px] text-ink-500">
+        {!canUseFirebase && <div className="mt-5 rounded-lg bg-gold-50 p-3 text-[12px] text-ink-500">
           <p className="font-bold text-navy-900">Demo login (prototype only, not real security)</p>
           <p className="mt-1">Email: {DEMO_EMAIL}</p>
           <p>Password: {DEMO_PASSWORD}</p>
@@ -75,7 +157,7 @@ export function AdminLogin() {
           >
             Fill in demo login
           </button>
-        </div>
+        </div>}
       </form>
     </div>
   );
@@ -92,8 +174,10 @@ const nav = [
 
 export function AdminLayout() {
   const navigate = useNavigate();
-  const signOut = () => {
+  const { source, loaded, syncError } = useData();
+  const signOut = async () => {
     setAdmin(false);
+    if (canUseFirebase) await fbSignOut(auth());
     navigate("/admin/login");
   };
   const link = ({ isActive }: { isActive: boolean }) =>
@@ -130,10 +214,15 @@ export function AdminLayout() {
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-5 md:px-8 md:py-7">
-        <div className="mb-5 rounded-lg bg-gold-50 px-3.5 py-2 text-[12px] text-ink-500">
-          Prototype with demo data. Changes you make here show up in the player app and are saved in this browser only.
-        </div>
-        <Outlet />
+        {source === "demo" && (
+          <div className="mb-5 rounded-lg bg-gold-50 px-3.5 py-2 text-[12px] text-ink-500">
+            Prototype with demo data. Changes you make here show up in the player app and are saved in this browser only.
+          </div>
+        )}
+        {syncError && (
+          <div className="mb-5 rounded-lg bg-red-50 px-3.5 py-2 text-[12.5px] font-medium text-red-700">{syncError}</div>
+        )}
+        {loaded ? <Outlet /> : <p className="text-[13px] text-ink-500">Loading your academy data…</p>}
       </main>
     </div>
   );

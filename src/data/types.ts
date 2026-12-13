@@ -16,6 +16,10 @@ export interface Booking {
   checkedIn: boolean;
   createdAt: string; // ISO date yyyy-mm-dd
   note?: string;
+  /** Stripe payment behind this booking (set by Cloud Functions). */
+  paymentIntentId?: string;
+  /** ACH payments take a few days: "processing" until Stripe confirms. */
+  paymentState?: "processing" | "paid" | "failed";
   /** A player asked to cancel this booking from the app. The admin approves or declines it. */
   cancelRequest?: CancelRequest;
 }

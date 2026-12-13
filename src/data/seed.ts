@@ -205,6 +205,12 @@ function seedSettings(classes: Session[]): Settings {
   };
 }
 
+/** Starting settings for a brand new Firebase project (no classes yet). */
+export function defaultSettings(): Settings {
+  const s = seedSettings([]);
+  return { ...s, locations: [...academy.courts], tags: [] };
+}
+
 export function buildSeed(): DataSnapshot {
   const classes = seedClasses();
   const customers = seedCustomers();
